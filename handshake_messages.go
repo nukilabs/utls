@@ -5,6 +5,7 @@
 package tls
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"slices"
@@ -115,7 +116,7 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	var exts cryptobyte.Builder
 	if len(m.serverName) > 0 {
 		// RFC 6066, Section 3
-		exts.AddUint16(ExtensionServerName)
+		exts.AddUint16(extensionServerName)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint8(0) // name_type = host_name
@@ -127,7 +128,7 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	}
 	if len(m.supportedPoints) > 0 && !echInner {
 		// RFC 4492, Section 5.1.2
-		exts.AddUint16(ExtensionSupportedPoints)
+		exts.AddUint16(extensionSupportedPoints)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddBytes(m.supportedPoints)
@@ -136,14 +137,14 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	}
 	if m.ticketSupported && !echInner {
 		// RFC 5077, Section 3.2
-		exts.AddUint16(ExtensionSessionTicket)
+		exts.AddUint16(extensionSessionTicket)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddBytes(m.sessionTicket)
 		})
 	}
 	if m.secureRenegotiationSupported && !echInner {
 		// RFC 5746, Section 3.2
-		exts.AddUint16(ExtensionRenegotiationInfo)
+		exts.AddUint16(extensionRenegotiationInfo)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddBytes(m.secureRenegotiation)
@@ -152,28 +153,28 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	}
 	if m.extendedMasterSecret && !echInner {
 		// RFC 7627
-		exts.AddUint16(ExtensionExtendedMasterSecret)
+		exts.AddUint16(extensionExtendedMasterSecret)
 		exts.AddUint16(0) // empty extension_data
 	}
 	if m.scts {
 		// RFC 6962, Section 3.3.1
-		exts.AddUint16(ExtensionSCT)
+		exts.AddUint16(extensionSCT)
 		exts.AddUint16(0) // empty extension_data
 	}
 	if m.earlyData {
 		// RFC 8446, Section 4.2.10
-		exts.AddUint16(ExtensionEarlyData)
+		exts.AddUint16(extensionEarlyData)
 		exts.AddUint16(0) // empty extension_data
 	}
 	if m.quicTransportParameters != nil { // marshal zero-length parameters when present
 		// RFC 9001, Section 8.2
-		exts.AddUint16(ExtensionQUICTransportParameters)
+		exts.AddUint16(extensionQUICTransportParameters)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddBytes(m.quicTransportParameters)
 		})
 	}
 	if len(m.encryptedClientHello) > 0 {
-		exts.AddUint16(ExtensionEncryptedClientHello)
+		exts.AddUint16(extensionEncryptedClientHello)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddBytes(m.encryptedClientHello)
 		})
@@ -186,9 +187,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if m.ocspStapling {
 		// RFC 4366, Section 3.6
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionStatusRequest)
+			echOuterExts = append(echOuterExts, extensionStatusRequest)
 		} else {
-			exts.AddUint16(ExtensionStatusRequest)
+			exts.AddUint16(extensionStatusRequest)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint8(1)  // status_type = ocsp
 				exts.AddUint16(0) // empty responder_id_list
@@ -199,9 +200,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.supportedCurves) > 0 {
 		// RFC 4492, sections 5.1.1 and RFC 8446, Section 4.2.7
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionSupportedCurves)
+			echOuterExts = append(echOuterExts, extensionSupportedCurves)
 		} else {
-			exts.AddUint16(ExtensionSupportedCurves)
+			exts.AddUint16(extensionSupportedCurves)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, curve := range m.supportedCurves {
@@ -214,9 +215,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.supportedSignatureAlgorithms) > 0 {
 		// RFC 5246, Section 7.4.1.4.1
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionSignatureAlgorithms)
+			echOuterExts = append(echOuterExts, extensionSignatureAlgorithms)
 		} else {
-			exts.AddUint16(ExtensionSignatureAlgorithms)
+			exts.AddUint16(extensionSignatureAlgorithms)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, sigAlgo := range m.supportedSignatureAlgorithms {
@@ -229,9 +230,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.supportedSignatureAlgorithmsCert) > 0 {
 		// RFC 8446, Section 4.2.3
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionSignatureAlgorithmsCert)
+			echOuterExts = append(echOuterExts, extensionSignatureAlgorithmsCert)
 		} else {
-			exts.AddUint16(ExtensionSignatureAlgorithmsCert)
+			exts.AddUint16(extensionSignatureAlgorithmsCert)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, sigAlgo := range m.supportedSignatureAlgorithmsCert {
@@ -244,10 +245,10 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.alpnProtocols) > 0 {
 		// ALPN extension copy is skipped because in ECH inner, the ALPN might be different
 		if echInner && false {
-			echOuterExts = append(echOuterExts, ExtensionALPN)
+			echOuterExts = append(echOuterExts, extensionALPN)
 		} else {
 			// RFC 7301, Section 3.1
-			exts.AddUint16(ExtensionALPN)
+			exts.AddUint16(extensionALPN)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, proto := range m.alpnProtocols {
@@ -262,9 +263,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.supportedVersions) > 0 {
 		// RFC 8446, Section 4.2.1
 		if echInner && outerExts == nil { // uTLS
-			echOuterExts = append(echOuterExts, ExtensionSupportedVersions)
+			echOuterExts = append(echOuterExts, extensionSupportedVersions)
 		} else {
-			exts.AddUint16(ExtensionSupportedVersions)
+			exts.AddUint16(extensionSupportedVersions)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, vers := range m.supportedVersions {
@@ -277,9 +278,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.cookie) > 0 {
 		// RFC 8446, Section 4.2.2
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionCookie)
+			echOuterExts = append(echOuterExts, extensionCookie)
 		} else {
-			exts.AddUint16(ExtensionCookie)
+			exts.AddUint16(extensionCookie)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					exts.AddBytes(m.cookie)
@@ -290,9 +291,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.keyShares) > 0 {
 		// RFC 8446, Section 4.2.8
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionKeyShare)
+			echOuterExts = append(echOuterExts, extensionKeyShare)
 		} else {
-			exts.AddUint16(ExtensionKeyShare)
+			exts.AddUint16(extensionKeyShare)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 					for _, ks := range m.keyShares {
@@ -308,9 +309,9 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	if len(m.pskModes) > 0 {
 		// RFC 8446, Section 4.2.9
 		if echInner {
-			echOuterExts = append(echOuterExts, ExtensionPSKModes)
+			echOuterExts = append(echOuterExts, extensionPSKModes)
 		} else {
-			exts.AddUint16(ExtensionPSKModes)
+			exts.AddUint16(extensionPSKModes)
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 					exts.AddBytes(m.pskModes)
@@ -334,7 +335,7 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 	}
 	// [uTLS SECTION END]
 	if len(echOuterExts) > 0 && echInner {
-		exts.AddUint16(ExtensionECHOuterExtensions)
+		exts.AddUint16(extensionECHOuterExtensions)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 				for _, e := range echOuterExts {
@@ -343,9 +344,10 @@ func (m *clientHelloMsg) marshalMsgReorderOuterExts(echInner bool, outerExts []u
 			})
 		})
 	}
-	if len(m.pskIdentities) > 0 { // pre_shared_key must be the last extension
+	// pre_shared_key must be the last extension
+	if len(m.pskIdentities) > 0 && (echInner || len(m.encryptedClientHello) == 0 || bytes.Equal(m.encryptedClientHello, []byte{byte(innerECHExt)})) {
 		// RFC 8446, Section 4.2.11
-		exts.AddUint16(ExtensionPreSharedKey)
+		exts.AddUint16(extensionPreSharedKey)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				for _, psk := range m.pskIdentities {
@@ -504,7 +506,7 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 		m.extensions = append(m.extensions, extension)
 
 		switch extension {
-		case ExtensionServerName:
+		case extensionServerName:
 			// RFC 6066, Section 3
 			var nameList cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&nameList) || nameList.Empty() {
@@ -531,7 +533,7 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 					return false
 				}
 			}
-		case ExtensionStatusRequest:
+		case extensionStatusRequest:
 			// RFC 4366, Section 3.6
 			var statusType uint8
 			var ignored cryptobyte.String
@@ -541,7 +543,7 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				return false
 			}
 			m.ocspStapling = statusType == statusTypeOCSP
-		case ExtensionSupportedCurves:
+		case extensionSupportedCurves:
 			// RFC 4492, sections 5.1.1 and RFC 8446, Section 4.2.7
 			var curves cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&curves) || curves.Empty() {
@@ -554,17 +556,17 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.supportedCurves = append(m.supportedCurves, CurveID(curve))
 			}
-		case ExtensionSupportedPoints:
+		case extensionSupportedPoints:
 			// RFC 4492, Section 5.1.2
 			if !readUint8LengthPrefixed(&extData, &m.supportedPoints) ||
 				len(m.supportedPoints) == 0 {
 				return false
 			}
-		case ExtensionSessionTicket:
+		case extensionSessionTicket:
 			// RFC 5077, Section 3.2
 			m.ticketSupported = true
 			extData.ReadBytes(&m.sessionTicket, len(extData))
-		case ExtensionSignatureAlgorithms:
+		case extensionSignatureAlgorithms:
 			// RFC 5246, Section 7.4.1.4.1
 			var sigAndAlgs cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&sigAndAlgs) || sigAndAlgs.Empty() {
@@ -578,7 +580,7 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				m.supportedSignatureAlgorithms = append(
 					m.supportedSignatureAlgorithms, SignatureScheme(sigAndAlg))
 			}
-		case ExtensionSignatureAlgorithmsCert:
+		case extensionSignatureAlgorithmsCert:
 			// RFC 8446, Section 4.2.3
 			var sigAndAlgs cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&sigAndAlgs) || sigAndAlgs.Empty() {
@@ -592,16 +594,16 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				m.supportedSignatureAlgorithmsCert = append(
 					m.supportedSignatureAlgorithmsCert, SignatureScheme(sigAndAlg))
 			}
-		case ExtensionRenegotiationInfo:
+		case extensionRenegotiationInfo:
 			// RFC 5746, Section 3.2
 			if !readUint8LengthPrefixed(&extData, &m.secureRenegotiation) {
 				return false
 			}
 			m.secureRenegotiationSupported = true
-		case ExtensionExtendedMasterSecret:
+		case extensionExtendedMasterSecret:
 			// RFC 7627
 			m.extendedMasterSecret = true
-		case ExtensionALPN:
+		case extensionALPN:
 			// RFC 7301, Section 3.1
 			var protoList cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&protoList) || protoList.Empty() {
@@ -614,10 +616,10 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.alpnProtocols = append(m.alpnProtocols, string(proto))
 			}
-		case ExtensionSCT:
+		case extensionSCT:
 			// RFC 6962, Section 3.3.1
 			m.scts = true
-		case ExtensionSupportedVersions:
+		case extensionSupportedVersions:
 			// RFC 8446, Section 4.2.1
 			var versList cryptobyte.String
 			if !extData.ReadUint8LengthPrefixed(&versList) || versList.Empty() {
@@ -630,13 +632,13 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.supportedVersions = append(m.supportedVersions, vers)
 			}
-		case ExtensionCookie:
+		case extensionCookie:
 			// RFC 8446, Section 4.2.2
 			if !readUint16LengthPrefixed(&extData, &m.cookie) ||
 				len(m.cookie) == 0 {
 				return false
 			}
-		case ExtensionKeyShare:
+		case extensionKeyShare:
 			// RFC 8446, Section 4.2.8
 			var clientShares cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&clientShares) {
@@ -651,20 +653,20 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.keyShares = append(m.keyShares, ks)
 			}
-		case ExtensionEarlyData:
+		case extensionEarlyData:
 			// RFC 8446, Section 4.2.10
 			m.earlyData = true
-		case ExtensionPSKModes:
+		case extensionPSKModes:
 			// RFC 8446, Section 4.2.9
 			if !readUint8LengthPrefixed(&extData, &m.pskModes) {
 				return false
 			}
-		case ExtensionQUICTransportParameters:
+		case extensionQUICTransportParameters:
 			m.quicTransportParameters = make([]byte, len(extData))
 			if !extData.CopyBytes(m.quicTransportParameters) {
 				return false
 			}
-		case ExtensionPreSharedKey:
+		case extensionPreSharedKey:
 			// RFC 8446, Section 4.2.11
 			if !extensions.Empty() {
 				return false // pre_shared_key must be the last extension
@@ -694,7 +696,7 @@ func (m *clientHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.pskBinders = append(m.pskBinders, binder)
 			}
-		case ExtensionEncryptedClientHello:
+		case extensionEncryptedClientHello:
 			if !extData.ReadBytes(&m.encryptedClientHello, len(extData)) {
 				return false
 			}
@@ -782,15 +784,15 @@ type serverHelloMsg struct {
 func (m *serverHelloMsg) marshal() ([]byte, error) {
 	var exts cryptobyte.Builder
 	if m.ocspStapling {
-		exts.AddUint16(ExtensionStatusRequest)
-		exts.AddUint16(0) // empty Extension_data
+		exts.AddUint16(extensionStatusRequest)
+		exts.AddUint16(0) // empty extension_data
 	}
 	if m.ticketSupported {
-		exts.AddUint16(ExtensionSessionTicket)
-		exts.AddUint16(0) // empty Extension_data
+		exts.AddUint16(extensionSessionTicket)
+		exts.AddUint16(0) // empty extension_data
 	}
 	if m.secureRenegotiationSupported {
-		exts.AddUint16(ExtensionRenegotiationInfo)
+		exts.AddUint16(extensionRenegotiationInfo)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddBytes(m.secureRenegotiation)
@@ -798,11 +800,11 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if m.extendedMasterSecret {
-		exts.AddUint16(ExtensionExtendedMasterSecret)
-		exts.AddUint16(0) // empty Extension_data
+		exts.AddUint16(extensionExtendedMasterSecret)
+		exts.AddUint16(0) // empty extension_data
 	}
 	if len(m.alpnProtocol) > 0 {
-		exts.AddUint16(ExtensionALPN)
+		exts.AddUint16(extensionALPN)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
@@ -812,7 +814,7 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if len(m.scts) > 0 {
-		exts.AddUint16(ExtensionSCT)
+		exts.AddUint16(extensionSCT)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				for _, sct := range m.scts {
@@ -824,13 +826,13 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if m.supportedVersion != 0 {
-		exts.AddUint16(ExtensionSupportedVersions)
+		exts.AddUint16(extensionSupportedVersions)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16(m.supportedVersion)
 		})
 	}
 	if m.serverShare.group != 0 {
-		exts.AddUint16(ExtensionKeyShare)
+		exts.AddUint16(extensionKeyShare)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16(uint16(m.serverShare.group))
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
@@ -839,14 +841,14 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if m.selectedIdentityPresent {
-		exts.AddUint16(ExtensionPreSharedKey)
+		exts.AddUint16(extensionPreSharedKey)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16(m.selectedIdentity)
 		})
 	}
 
 	if len(m.cookie) > 0 {
-		exts.AddUint16(ExtensionCookie)
+		exts.AddUint16(extensionCookie)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddBytes(m.cookie)
@@ -854,13 +856,13 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if m.selectedGroup != 0 {
-		exts.AddUint16(ExtensionKeyShare)
+		exts.AddUint16(extensionKeyShare)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint16(uint16(m.selectedGroup))
 		})
 	}
 	if len(m.supportedPoints) > 0 {
-		exts.AddUint16(ExtensionSupportedPoints)
+		exts.AddUint16(extensionSupportedPoints)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddUint8LengthPrefixed(func(exts *cryptobyte.Builder) {
 				exts.AddBytes(m.supportedPoints)
@@ -868,13 +870,13 @@ func (m *serverHelloMsg) marshal() ([]byte, error) {
 		})
 	}
 	if len(m.encryptedClientHello) > 0 {
-		exts.AddUint16(ExtensionEncryptedClientHello)
+		exts.AddUint16(extensionEncryptedClientHello)
 		exts.AddUint16LengthPrefixed(func(exts *cryptobyte.Builder) {
 			exts.AddBytes(m.encryptedClientHello)
 		})
 	}
 	if m.serverNameAck {
-		exts.AddUint16(ExtensionServerName)
+		exts.AddUint16(extensionServerName)
 		exts.AddUint16(0)
 	}
 
@@ -941,9 +943,9 @@ func (m *serverHelloMsg) unmarshal(data []byte) bool {
 		seenExts[extension] = true
 
 		switch extension {
-		case ExtensionStatusRequest:
+		case extensionStatusRequest:
 			m.ocspStapling = true
-		case ExtensionSessionTicket:
+		case extensionSessionTicket:
 			m.ticketSupported = true
 		// [UTLS] crypto/tls finally supports EMS! Now we don't do anything special here.
 		// case utlsExtensionExtendedMasterSecret:
@@ -952,14 +954,14 @@ func (m *serverHelloMsg) unmarshal(data []byte) bool {
 		// 	// 	return false
 		// 	// }
 		// 	m.ems = true
-		case ExtensionRenegotiationInfo:
+		case extensionRenegotiationInfo:
 			if !readUint8LengthPrefixed(&extData, &m.secureRenegotiation) {
 				return false
 			}
 			m.secureRenegotiationSupported = true
-		case ExtensionExtendedMasterSecret:
+		case extensionExtendedMasterSecret:
 			m.extendedMasterSecret = true
-		case ExtensionALPN:
+		case extensionALPN:
 			var protoList cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&protoList) || protoList.Empty() {
 				return false
@@ -970,7 +972,7 @@ func (m *serverHelloMsg) unmarshal(data []byte) bool {
 				return false
 			}
 			m.alpnProtocol = string(proto)
-		case ExtensionSCT:
+		case extensionSCT:
 			var sctList cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&sctList) || sctList.Empty() {
 				return false
@@ -983,16 +985,16 @@ func (m *serverHelloMsg) unmarshal(data []byte) bool {
 				}
 				m.scts = append(m.scts, sct)
 			}
-		case ExtensionSupportedVersions:
+		case extensionSupportedVersions:
 			if !extData.ReadUint16(&m.supportedVersion) {
 				return false
 			}
-		case ExtensionCookie:
+		case extensionCookie:
 			if !readUint16LengthPrefixed(&extData, &m.cookie) ||
 				len(m.cookie) == 0 {
 				return false
 			}
-		case ExtensionKeyShare:
+		case extensionKeyShare:
 			// This extension has different formats in SH and HRR, accept either
 			// and let the handshake logic decide. See RFC 8446, Section 4.2.8.
 			if len(extData) == 2 {
@@ -1005,23 +1007,23 @@ func (m *serverHelloMsg) unmarshal(data []byte) bool {
 					return false
 				}
 			}
-		case ExtensionPreSharedKey:
+		case extensionPreSharedKey:
 			m.selectedIdentityPresent = true
 			if !extData.ReadUint16(&m.selectedIdentity) {
 				return false
 			}
-		case ExtensionSupportedPoints:
+		case extensionSupportedPoints:
 			// RFC 4492, Section 5.1.2
 			if !readUint8LengthPrefixed(&extData, &m.supportedPoints) ||
 				len(m.supportedPoints) == 0 {
 				return false
 			}
-		case ExtensionEncryptedClientHello: // encrypted_client_hello
+		case extensionEncryptedClientHello: // encrypted_client_hello
 			m.encryptedClientHello = make([]byte, len(extData))
 			if !extData.CopyBytes(m.encryptedClientHello) {
 				return false
 			}
-		case ExtensionServerName:
+		case extensionServerName:
 			if len(extData) != 0 {
 				return false
 			}
@@ -1048,6 +1050,7 @@ type encryptedExtensionsMsg struct {
 	quicTransportParameters []byte
 	earlyData               bool
 	echRetryConfigs         []byte
+	serverNameAck           bool
 
 	utls utlsEncryptedExtensionsMsgExtraFields // [uTLS]
 }
@@ -1058,7 +1061,7 @@ func (m *encryptedExtensionsMsg) marshal() ([]byte, error) {
 	b.AddUint24LengthPrefixed(func(b *cryptobyte.Builder) {
 		b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 			if len(m.alpnProtocol) > 0 {
-				b.AddUint16(ExtensionALPN)
+				b.AddUint16(extensionALPN)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						b.AddUint8LengthPrefixed(func(b *cryptobyte.Builder) {
@@ -1069,21 +1072,25 @@ func (m *encryptedExtensionsMsg) marshal() ([]byte, error) {
 			}
 			if m.quicTransportParameters != nil { // marshal zero-length parameters when present
 				// draft-ietf-quic-tls-32, Section 8.2
-				b.AddUint16(ExtensionQUICTransportParameters)
+				b.AddUint16(extensionQUICTransportParameters)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddBytes(m.quicTransportParameters)
 				})
 			}
 			if m.earlyData {
 				// RFC 8446, Section 4.2.10
-				b.AddUint16(ExtensionEarlyData)
+				b.AddUint16(extensionEarlyData)
 				b.AddUint16(0) // empty extension_data
 			}
 			if len(m.echRetryConfigs) > 0 {
-				b.AddUint16(ExtensionEncryptedClientHello)
+				b.AddUint16(extensionEncryptedClientHello)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddBytes(m.echRetryConfigs)
 				})
+			}
+			if m.serverNameAck {
+				b.AddUint16(extensionServerName)
+				b.AddUint16(0) // empty extension_data
 			}
 		})
 	})
@@ -1101,6 +1108,7 @@ func (m *encryptedExtensionsMsg) unmarshal(data []byte) bool {
 		return false
 	}
 
+	seenExts := make(map[uint16]bool)
 	for !extensions.Empty() {
 		var extension uint16
 		var extData cryptobyte.String
@@ -1109,8 +1117,13 @@ func (m *encryptedExtensionsMsg) unmarshal(data []byte) bool {
 			return false
 		}
 
+		if seenExts[extension] {
+			return false
+		}
+		seenExts[extension] = true
+
 		switch extension {
-		case ExtensionALPN:
+		case extensionALPN:
 			var protoList cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&protoList) || protoList.Empty() {
 				return false
@@ -1121,19 +1134,24 @@ func (m *encryptedExtensionsMsg) unmarshal(data []byte) bool {
 				return false
 			}
 			m.alpnProtocol = string(proto)
-		case ExtensionQUICTransportParameters:
+		case extensionQUICTransportParameters:
 			m.quicTransportParameters = make([]byte, len(extData))
 			if !extData.CopyBytes(m.quicTransportParameters) {
 				return false
 			}
-		case ExtensionEarlyData:
+		case extensionEarlyData:
 			// RFC 8446, Section 4.2.10
 			m.earlyData = true
-		case ExtensionEncryptedClientHello:
+		case extensionEncryptedClientHello:
 			m.echRetryConfigs = make([]byte, len(extData))
 			if !extData.CopyBytes(m.echRetryConfigs) {
 				return false
 			}
+		case extensionServerName:
+			if len(extData) != 0 {
+				return false
+			}
+			m.serverNameAck = true
 		default:
 			// [UTLS SECTION START]
 			if !m.utlsUnmarshal(extension, extData) {
@@ -1224,7 +1242,7 @@ func (m *newSessionTicketMsgTLS13) marshal() ([]byte, error) {
 
 		b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 			if m.maxEarlyData > 0 {
-				b.AddUint16(ExtensionEarlyData)
+				b.AddUint16(extensionEarlyData)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddUint32(m.maxEarlyData)
 				})
@@ -1259,7 +1277,7 @@ func (m *newSessionTicketMsgTLS13) unmarshal(data []byte) bool {
 		}
 
 		switch extension {
-		case ExtensionEarlyData:
+		case extensionEarlyData:
 			if !extData.ReadUint32(&m.maxEarlyData) {
 				return false
 			}
@@ -1295,8 +1313,8 @@ func (m *certificateRequestMsgTLS13) marshal() ([]byte, error) {
 
 		b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 			if m.ocspStapling {
-				b.AddUint16(ExtensionStatusRequest)
-				b.AddUint16(0) // empty Extension_data
+				b.AddUint16(extensionStatusRequest)
+				b.AddUint16(0) // empty extension_data
 			}
 			if m.scts {
 				// RFC 8446, Section 4.4.2.1 makes no mention of
@@ -1304,11 +1322,11 @@ func (m *certificateRequestMsgTLS13) marshal() ([]byte, error) {
 				// "Extensions in the Certificate message from the client MUST
 				// correspond to extensions in the CertificateRequest message
 				// from the server." and it appears in the table in Section 4.2.
-				b.AddUint16(ExtensionSCT)
-				b.AddUint16(0) // empty Extension_data
+				b.AddUint16(extensionSCT)
+				b.AddUint16(0) // empty extension_data
 			}
 			if len(m.supportedSignatureAlgorithms) > 0 {
-				b.AddUint16(ExtensionSignatureAlgorithms)
+				b.AddUint16(extensionSignatureAlgorithms)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						for _, sigAlgo := range m.supportedSignatureAlgorithms {
@@ -1318,7 +1336,7 @@ func (m *certificateRequestMsgTLS13) marshal() ([]byte, error) {
 				})
 			}
 			if len(m.supportedSignatureAlgorithmsCert) > 0 {
-				b.AddUint16(ExtensionSignatureAlgorithmsCert)
+				b.AddUint16(extensionSignatureAlgorithmsCert)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						for _, sigAlgo := range m.supportedSignatureAlgorithmsCert {
@@ -1328,7 +1346,7 @@ func (m *certificateRequestMsgTLS13) marshal() ([]byte, error) {
 				})
 			}
 			if len(m.certificateAuthorities) > 0 {
-				b.AddUint16(ExtensionCertificateAuthorities)
+				b.AddUint16(extensionCertificateAuthorities)
 				b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						for _, ca := range m.certificateAuthorities {
@@ -1366,11 +1384,11 @@ func (m *certificateRequestMsgTLS13) unmarshal(data []byte) bool {
 		}
 
 		switch extension {
-		case ExtensionStatusRequest:
+		case extensionStatusRequest:
 			m.ocspStapling = true
-		case ExtensionSCT:
+		case extensionSCT:
 			m.scts = true
-		case ExtensionSignatureAlgorithms:
+		case extensionSignatureAlgorithms:
 			var sigAndAlgs cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&sigAndAlgs) || sigAndAlgs.Empty() {
 				return false
@@ -1383,7 +1401,7 @@ func (m *certificateRequestMsgTLS13) unmarshal(data []byte) bool {
 				m.supportedSignatureAlgorithms = append(
 					m.supportedSignatureAlgorithms, SignatureScheme(sigAndAlg))
 			}
-		case ExtensionSignatureAlgorithmsCert:
+		case extensionSignatureAlgorithmsCert:
 			var sigAndAlgs cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&sigAndAlgs) || sigAndAlgs.Empty() {
 				return false
@@ -1396,7 +1414,7 @@ func (m *certificateRequestMsgTLS13) unmarshal(data []byte) bool {
 				m.supportedSignatureAlgorithmsCert = append(
 					m.supportedSignatureAlgorithmsCert, SignatureScheme(sigAndAlg))
 			}
-		case ExtensionCertificateAuthorities:
+		case extensionCertificateAuthorities:
 			var auths cryptobyte.String
 			if !extData.ReadUint16LengthPrefixed(&auths) || auths.Empty() {
 				return false
@@ -1535,7 +1553,7 @@ func marshalCertificate(b *cryptobyte.Builder, certificate Certificate) {
 					return
 				}
 				if certificate.OCSPStaple != nil {
-					b.AddUint16(ExtensionStatusRequest)
+					b.AddUint16(extensionStatusRequest)
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						b.AddUint8(statusTypeOCSP)
 						b.AddUint24LengthPrefixed(func(b *cryptobyte.Builder) {
@@ -1544,7 +1562,7 @@ func marshalCertificate(b *cryptobyte.Builder, certificate Certificate) {
 					})
 				}
 				if certificate.SignedCertificateTimestamps != nil {
-					b.AddUint16(ExtensionSCT)
+					b.AddUint16(extensionSCT)
 					b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 						b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
 							for _, sct := range certificate.SignedCertificateTimestamps {
@@ -1604,14 +1622,14 @@ func unmarshalCertificate(s *cryptobyte.String, certificate *Certificate) bool {
 			}
 
 			switch extension {
-			case ExtensionStatusRequest:
+			case extensionStatusRequest:
 				var statusType uint8
 				if !extData.ReadUint8(&statusType) || statusType != statusTypeOCSP ||
 					!readUint24LengthPrefixed(&extData, &certificate.OCSPStaple) ||
 					len(certificate.OCSPStaple) == 0 {
 					return false
 				}
-			case ExtensionSCT:
+			case extensionSCT:
 				var sctList cryptobyte.String
 				if !extData.ReadUint16LengthPrefixed(&sctList) || sctList.Empty() {
 					return false
@@ -1842,7 +1860,7 @@ func (m *certificateRequestMsg) unmarshal(data []byte) bool {
 		}
 		sigAndHashLen := uint16(data[0])<<8 | uint16(data[1])
 		data = data[2:]
-		if sigAndHashLen&1 != 0 {
+		if sigAndHashLen&1 != 0 || sigAndHashLen == 0 {
 			return false
 		}
 		if len(data) < int(sigAndHashLen) {

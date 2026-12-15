@@ -32,7 +32,7 @@ const (
 
 // TLS
 const (
-	ExtensionNextProtoNeg uint16 = 13172 // not IANA assigned. Removed by crypto/tls since Nov 2019
+	extensionNextProtoNeg uint16 = 13172 // not IANA assigned. Removed by crypto/tls since Nov 2019
 
 	utlsExtensionPadding                uint16 = 21
 	utlsExtensionCompressCertificate    uint16 = 27     // https://datatracker.ietf.org/doc/html/rfc8879#section-7.1
@@ -41,7 +41,7 @@ const (
 	utlsFakeExtensionCustom             uint16 = 1234   // not IANA assigned, for ALPS
 	utlsExtensionECH                    uint16 = 0xfe0d // draft-ietf-tls-esni-17
 	utlsExtensionECHOuterExtensions     uint16 = 0xfd00 // draft-ietf-tls-esni-17
-	utlsExtensionTrustAnchors           uint16 = 0xca34 // draft-ietf-tls-trust-anchor-ids, BoringSSL codepoint
+	utlsExtensionTrustAnchors           uint16 = 0xca34 // draft-ietf-tls-trust-anchor-ids
 
 	// extensions with 'fake' prefix break connection, if server echoes them back
 	fakeExtensionEncryptThenMAC       uint16 = 22
@@ -113,15 +113,6 @@ var (
 
 	FakeSHA1WithDSA   SignatureScheme = 0x0202
 	FakeSHA256WithDSA SignatureScheme = 0x0402
-
-	// Deprecated: no longer fake, use [MLDSA44] instead.
-	FakeMLDSA44 SignatureScheme = MLDSA44
-
-	// Deprecated: no longer fake, use [MLDSA65] instead.
-	FakeMLDSA65 SignatureScheme = MLDSA65
-
-	// Deprecated: no longer fake, use [MLDSA87] instead.
-	FakeMLDSA87 SignatureScheme = MLDSA87
 
 	// fakeEd25519 = SignatureAndHash{0x08, 0x07}
 	// fakeEd448 = SignatureAndHash{0x08, 0x08}
@@ -249,14 +240,14 @@ func (chs *ClientHelloSpec) ReadTLSExtensions(b []byte, allowBluntMimicry bool, 
 		extWriter, ok := ext.(TLSExtensionWriter)
 		if ext != nil && ok { // known extension and implements TLSExtensionWriter properly
 			switch extension {
-			case ExtensionPreSharedKey:
+			case extensionPreSharedKey:
 				// PSK extension, need to see if we do real or fake PSK
 				if realPSK {
 					extWriter = &UtlsPreSharedKeyExtension{}
 				} else {
 					extWriter = &FakePreSharedKeyExtension{}
 				}
-			case ExtensionSupportedVersions:
+			case extensionSupportedVersions:
 				chs.TLSVersMin = 0
 				chs.TLSVersMax = 0
 			}
@@ -350,7 +341,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 			chs.Extensions = append(chs.Extensions, &GenericExtension{extType, []byte{}})
 		} else {
 			switch extType {
-			case ExtensionSupportedPoints:
+			case extensionSupportedPoints:
 				if data["pt_fmts"] == nil {
 					return errors.New("pt_fmts is required")
 				}
@@ -358,7 +349,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionSignatureAlgorithms:
+			case extensionSignatureAlgorithms:
 				if data["sig_algs"] == nil {
 					return errors.New("sig_algs is required")
 				}
@@ -366,7 +357,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionSupportedVersions:
+			case extensionSupportedVersions:
 				chs.TLSVersMin = 0
 				chs.TLSVersMax = 0
 
@@ -382,7 +373,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionSupportedCurves:
+			case extensionSupportedCurves:
 				if data["curves"] == nil {
 					return errors.New("curves is required")
 				}
@@ -391,7 +382,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionALPN:
+			case extensionALPN:
 				if data["alpn"] == nil {
 					return errors.New("alpn is required")
 				}
@@ -400,7 +391,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionKeyShare:
+			case extensionKeyShare:
 				if data["key_share"] == nil {
 					return errors.New("key_share is required")
 				}
@@ -420,7 +411,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				if err != nil {
 					return err
 				}
-			case ExtensionPSKModes:
+			case extensionPSKModes:
 				if data["psk_key_exchange_modes"] == nil {
 					return errors.New("psk_key_exchange_modes is required")
 				}
@@ -460,7 +451,7 @@ func (chs *ClientHelloSpec) ImportTLSClientHello(data map[string][]byte) error {
 				extWriter.(*ApplicationSettingsExtension).SupportedProtocols = []string{"h2"}
 			case utlsExtensionApplicationSettingsNew:
 				extWriter.(*ApplicationSettingsExtensionNew).SupportedProtocols = []string{"h2"}
-			case ExtensionPreSharedKey:
+			case extensionPreSharedKey:
 				log.Printf("[Warning] PSK extension added without data")
 			default:
 				if !isGREASEUint16(extType) {
@@ -623,7 +614,7 @@ var (
 	HelloFirefox_120  = ClientHelloID{helloFirefox, "120", nil, nil}
 	HelloFirefox_148  = ClientHelloID{helloFirefox, "148", nil, nil}
 
-	HelloChrome_Auto        = HelloChrome_150
+	HelloChrome_Auto        = HelloChrome_155
 	HelloChrome_58          = ClientHelloID{helloChrome, "58", nil, nil}
 	HelloChrome_62          = ClientHelloID{helloChrome, "62", nil, nil}
 	HelloChrome_70          = ClientHelloID{helloChrome, "70", nil, nil}
@@ -655,9 +646,9 @@ var (
 	HelloChrome_131 = ClientHelloID{helloChrome, "131", nil, nil}
 	// Chrome w/ New ALPS codepoint
 	HelloChrome_133 = ClientHelloID{helloChrome, "133", nil, nil}
-	// Chrome w/ ML-DSA signature algorithms
-	HelloChrome_150     = ClientHelloID{helloChrome, "150", nil, nil}
-	HelloChrome_150_PSK = ClientHelloID{helloChrome, "150_PSK", nil, nil}
+	// Chrome 155.0.8059.40 on macOS, with ML-DSA signatures and a snapshot of
+	// the Chrome Root Store trust anchor IDs. See testdata/chrome155_clienthello.md.
+	HelloChrome_155 = ClientHelloID{helloChrome, "155", nil, nil}
 
 	HelloIOS_Auto = HelloIOS_14
 	HelloIOS_11_1 = ClientHelloID{helloIOS, "111", nil, nil} // legacy "111" means 11.1

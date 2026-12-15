@@ -19,25 +19,25 @@ import (
 func ExtensionFromID(id uint16) TLSExtension {
 	// deep copy
 	switch id {
-	case ExtensionServerName:
+	case extensionServerName:
 		return &SNIExtension{}
-	case ExtensionStatusRequest:
+	case extensionStatusRequest:
 		return &StatusRequestExtension{}
-	case ExtensionSupportedCurves:
+	case extensionSupportedCurves:
 		return &SupportedCurvesExtension{}
-	case ExtensionSupportedPoints:
+	case extensionSupportedPoints:
 		return &SupportedPointsExtension{}
-	case ExtensionSignatureAlgorithms:
+	case extensionSignatureAlgorithms:
 		return &SignatureAlgorithmsExtension{}
-	case ExtensionALPN:
+	case extensionALPN:
 		return &ALPNExtension{}
-	case ExtensionStatusRequestV2:
+	case extensionStatusRequestV2:
 		return &StatusRequestV2Extension{}
-	case ExtensionSCT:
+	case extensionSCT:
 		return &SCTExtension{}
 	case utlsExtensionPadding:
 		return &UtlsPaddingExtension{}
-	case ExtensionExtendedMasterSecret:
+	case extensionExtendedMasterSecret:
 		return &ExtendedMasterSecretExtension{}
 	case fakeExtensionTokenBinding:
 		return &FakeTokenBindingExtension{}
@@ -47,27 +47,27 @@ func ExtensionFromID(id uint16) TLSExtension {
 		return &FakeRecordSizeLimitExtension{}
 	case fakeExtensionDelegatedCredentials:
 		return &FakeDelegatedCredentialsExtension{}
-	case ExtensionSessionTicket:
+	case extensionSessionTicket:
 		return &SessionTicketExtension{}
-	case ExtensionPreSharedKey:
+	case extensionPreSharedKey:
 		return (PreSharedKeyExtension)(&FakePreSharedKeyExtension{}) // To use the result, caller needs further inspection to decide between Fake or Utls.
-	// case ExtensionEarlyData:
+	// case extensionEarlyData:
 	// 	return &EarlyDataExtension{}
-	case ExtensionSupportedVersions:
+	case extensionSupportedVersions:
 		return &SupportedVersionsExtension{}
-	// case ExtensionCookie:
+	// case extensionCookie:
 	// 	return &CookieExtension{}
-	case ExtensionPSKModes:
+	case extensionPSKModes:
 		return &PSKKeyExchangeModesExtension{}
-	// case ExtensionCertificateAuthorities:
+	// case extensionCertificateAuthorities:
 	// 	return &CertificateAuthoritiesExtension{}
-	case ExtensionSignatureAlgorithmsCert:
+	case extensionSignatureAlgorithmsCert:
 		return &SignatureAlgorithmsCertExtension{}
-	case ExtensionKeyShare:
+	case extensionKeyShare:
 		return &KeyShareExtension{}
-	case ExtensionQUICTransportParameters:
+	case extensionQUICTransportParameters:
 		return &QUICTransportParametersExtension{}
-	case ExtensionNextProtoNeg:
+	case extensionNextProtoNeg:
 		return &NPNExtension{}
 	case utlsExtensionApplicationSettings:
 		return &ApplicationSettingsExtension{}
@@ -79,10 +79,10 @@ func ExtensionFromID(id uint16) TLSExtension {
 		return &FakeChannelIDExtension{}
 	case utlsExtensionECH:
 		return &GREASEEncryptedClientHelloExtension{}
-	case ExtensionRenegotiationInfo:
-		return &RenegotiationInfoExtension{}
 	case utlsExtensionTrustAnchors:
 		return &TrustAnchorsExtension{}
+	case extensionRenegotiationInfo:
+		return &RenegotiationInfoExtension{}
 	default:
 		if isGREASEUint16(id) {
 			return &UtlsGREASEExtension{}
@@ -147,8 +147,8 @@ func (e *SNIExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// RFC 3546, section 3.1
-	b[0] = byte(ExtensionServerName >> 8)
-	b[1] = byte(ExtensionServerName)
+	b[0] = byte(extensionServerName >> 8)
+	b[1] = byte(extensionServerName)
 	b[2] = byte((len(hostName) + 5) >> 8)
 	b[3] = byte(len(hostName) + 5)
 	b[4] = byte((len(hostName) + 3) >> 8)
@@ -223,8 +223,8 @@ func (e *StatusRequestExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// RFC 4366, section 3.6
-	b[0] = byte(ExtensionStatusRequest >> 8)
-	b[1] = byte(ExtensionStatusRequest)
+	b[0] = byte(extensionStatusRequest >> 8)
+	b[1] = byte(extensionStatusRequest)
 	b[2] = 0
 	b[3] = 5
 	b[4] = 1 // OCSP type
@@ -275,8 +275,8 @@ func (e *SupportedCurvesExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// http://tools.ietf.org/html/rfc4492#section-5.5.1
-	b[0] = byte(ExtensionSupportedCurves >> 8)
-	b[1] = byte(ExtensionSupportedCurves)
+	b[0] = byte(extensionSupportedCurves >> 8)
+	b[1] = byte(extensionSupportedCurves)
 	b[2] = byte((2 + 2*len(e.Curves)) >> 8)
 	b[3] = byte(2 + 2*len(e.Curves))
 	b[4] = byte((2 * len(e.Curves)) >> 8)
@@ -351,8 +351,8 @@ func (e *SupportedPointsExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// http://tools.ietf.org/html/rfc4492#section-5.5.2
-	b[0] = byte(ExtensionSupportedPoints >> 8)
-	b[1] = byte(ExtensionSupportedPoints)
+	b[0] = byte(extensionSupportedPoints >> 8)
+	b[1] = byte(extensionSupportedPoints)
 	b[2] = byte((1 + len(e.SupportedPoints)) >> 8)
 	b[3] = byte(1 + len(e.SupportedPoints))
 	b[4] = byte(len(e.SupportedPoints))
@@ -412,8 +412,8 @@ func (e *SignatureAlgorithmsExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// https://tools.ietf.org/html/rfc5246#section-7.4.1.4.1
-	b[0] = byte(ExtensionSignatureAlgorithms >> 8)
-	b[1] = byte(ExtensionSignatureAlgorithms)
+	b[0] = byte(extensionSignatureAlgorithms >> 8)
+	b[1] = byte(extensionSignatureAlgorithms)
 	b[2] = byte((2 + 2*len(e.SupportedSignatureAlgorithms)) >> 8)
 	b[3] = byte(2 + 2*len(e.SupportedSignatureAlgorithms))
 	b[4] = byte((2 * len(e.SupportedSignatureAlgorithms)) >> 8)
@@ -462,11 +462,8 @@ func (e *SignatureAlgorithmsExtension) Write(b []byte) (int, error) {
 		if !sigAndAlgs.ReadUint16(&sigAndAlg) {
 			return 0, errors.New("unable to read signature algorithms extension data")
 		}
-		// Chrome 152 and later GREASE this list. Normalise it the way the cipher suite
-		// list is normalised, so two captures of the same client yield the same spec;
-		// ApplyPreset re-GREASEs it per connection.
 		supportedSignatureAlgorithms = append(
-			supportedSignatureAlgorithms, SignatureScheme(unGREASEUint16(sigAndAlg)))
+			supportedSignatureAlgorithms, SignatureScheme(sigAndAlg))
 	}
 	e.SupportedSignatureAlgorithms = supportedSignatureAlgorithms
 	return fullLen, nil
@@ -495,8 +492,8 @@ func (e *StatusRequestV2Extension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// RFC 4366, section 3.6
-	b[0] = byte(ExtensionStatusRequestV2 >> 8)
-	b[1] = byte(ExtensionStatusRequestV2)
+	b[0] = byte(extensionStatusRequestV2 >> 8)
+	b[1] = byte(extensionStatusRequestV2)
 	b[2] = 0
 	b[3] = 9
 	b[4] = 0
@@ -544,8 +541,8 @@ func (e *SignatureAlgorithmsCertExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// https://tools.ietf.org/html/rfc5246#section-7.4.1.4.1
-	b[0] = byte(ExtensionSignatureAlgorithmsCert >> 8)
-	b[1] = byte(ExtensionSignatureAlgorithmsCert)
+	b[0] = byte(extensionSignatureAlgorithmsCert >> 8)
+	b[1] = byte(extensionSignatureAlgorithmsCert)
 	b[2] = byte((2 + 2*len(e.SupportedSignatureAlgorithms)) >> 8)
 	b[3] = byte(2 + 2*len(e.SupportedSignatureAlgorithms))
 	b[4] = byte((2 * len(e.SupportedSignatureAlgorithms)) >> 8)
@@ -638,8 +635,8 @@ func (e *ALPNExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 
-	b[0] = byte(ExtensionALPN >> 8)
-	b[1] = byte(ExtensionALPN & 0xff)
+	b[0] = byte(extensionALPN >> 8)
+	b[1] = byte(extensionALPN & 0xff)
 	lengths := b[2:]
 	b = b[6:]
 
@@ -842,125 +839,6 @@ func (e *ApplicationSettingsExtensionNew) Write(b []byte) (int, error) {
 	return fullLen, err
 }
 
-// TrustAnchorsExtension implements trust_anchors (0xca34), from
-// draft-ietf-tls-trust-anchor-ids. Chrome 141+ sends it by default, gated on the
-// TLSTrustAnchorIDs feature.
-//
-// What Chrome puts in the list depends on the milestone. Chrome 141 to 151 only
-// learned candidate anchors from a DNS hint, and sent an empty list when it had none,
-// which was the common case. Chrome 152 turned on the NonMtcTrustAnchorIDs feature as
-// well, so it now advertises the identifiers of its own root store: a captured Chrome
-// 152 ClientHello carries 28 of them.
-//
-// A nil or empty TrustAnchors still emits the extension, putting six bytes on the
-// wire: ca34 0002 0000. That matches Chrome 141 to 151, not Chrome 152 and later.
-//
-// This extension only advertises identifiers. uTLS does not implement the rest of
-// trust anchor negotiation, so a server that answers with its own trust_anchors in
-// EncryptedExtensions is ignored, and the handshake proceeds normally.
-type TrustAnchorsExtension struct {
-	// TrustAnchors holds the requested trust anchor identifiers, each a relative
-	// object identifier in the base 128 encoding of the draft. Each identifier must
-	// be 1 to 255 bytes long.
-	TrustAnchors [][]byte
-}
-
-func (e *TrustAnchorsExtension) writeToUConn(*UConn) error {
-	return nil
-}
-
-func (e *TrustAnchorsExtension) listLen() int {
-	length := 0
-	for _, id := range e.TrustAnchors {
-		length += 1 + len(id)
-	}
-	return length
-}
-
-func (e *TrustAnchorsExtension) Len() int {
-	return 4 + 2 + e.listLen()
-}
-
-func (e *TrustAnchorsExtension) Read(b []byte) (int, error) {
-	if len(b) < e.Len() {
-		return 0, io.ErrShortBuffer
-	}
-
-	listLen := e.listLen()
-	if listLen > 0xffff-2 {
-		return 0, errors.New("trust anchors extension is too long")
-	}
-
-	b[0] = byte(utlsExtensionTrustAnchors >> 8)
-	b[1] = byte(utlsExtensionTrustAnchors & 0xff)
-	// Extension data length, which covers the list length field as well.
-	b[2] = byte((listLen + 2) >> 8)
-	b[3] = byte(listLen + 2)
-	// Trust anchor list length.
-	b[4] = byte(listLen >> 8)
-	b[5] = byte(listLen)
-
-	i := 6
-	for _, id := range e.TrustAnchors {
-		// An empty identifier is a decode error for the peer, see
-		// ssl_is_valid_trust_anchor_list in BoringSSL.
-		if len(id) == 0 {
-			return 0, errors.New("trust anchor identifier is empty")
-		}
-		if len(id) > 255 {
-			return 0, errors.New("trust anchor identifier is too long")
-		}
-		b[i] = byte(len(id))
-		i++
-		i += copy(b[i:], id)
-	}
-
-	return e.Len(), io.EOF
-}
-
-func (e *TrustAnchorsExtension) Write(b []byte) (int, error) {
-	fullLen := len(b)
-	extData := cryptobyte.String(b)
-
-	var list cryptobyte.String
-	if !extData.ReadUint16LengthPrefixed(&list) {
-		return 0, errors.New("unable to read trust anchors extension data")
-	}
-
-	trustAnchors := [][]byte{}
-	for !list.Empty() {
-		var id cryptobyte.String
-		if !list.ReadUint8LengthPrefixed(&id) || len(id) == 0 {
-			return 0, errors.New("unable to read trust anchor identifier")
-		}
-		trustAnchors = append(trustAnchors, append([]byte(nil), id...))
-	}
-	e.TrustAnchors = trustAnchors
-
-	return fullLen, nil
-}
-
-func (e *TrustAnchorsExtension) UnmarshalJSON(b []byte) error {
-	var trustAnchors struct {
-		TrustAnchors [][]uint8 `json:"trust_anchors"`
-	}
-	if err := json.Unmarshal(b, &trustAnchors); err != nil {
-		return err
-	}
-
-	for _, id := range trustAnchors.TrustAnchors {
-		if len(id) == 0 {
-			return errors.New("trust anchor identifier is empty")
-		}
-		if len(id) > 255 {
-			return errors.New("trust anchor identifier is too long")
-		}
-	}
-	e.TrustAnchors = trustAnchors.TrustAnchors
-
-	return nil
-}
-
 // SCTExtension implements signed_certificate_timestamp (18)
 type SCTExtension struct {
 }
@@ -979,9 +857,9 @@ func (e *SCTExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// https://tools.ietf.org/html/rfc6962#section-3.3.1
-	b[0] = byte(ExtensionSCT >> 8)
-	b[1] = byte(ExtensionSCT)
-	// zero uint16 for the zero-length Extension_data
+	b[0] = byte(extensionSCT >> 8)
+	b[1] = byte(extensionSCT)
+	// zero uint16 for the zero-length extension_data
 	return e.Len(), io.EOF
 }
 
@@ -1066,8 +944,8 @@ func (e *ExtendedMasterSecretExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	// https://tools.ietf.org/html/rfc7627
-	b[0] = byte(ExtensionExtendedMasterSecret >> 8)
-	b[1] = byte(ExtensionExtendedMasterSecret)
+	b[0] = byte(extensionExtendedMasterSecret >> 8)
+	b[1] = byte(extensionExtendedMasterSecret)
 	// The length is 0
 	return e.Len(), io.EOF
 }
@@ -1092,11 +970,11 @@ const (
 	ssl_grease_ticket_extension
 	ssl_grease_ech_config_id
 	ssl_grease_signature_algorithm
-	// ssl_grease_last_index is used as the size of the seed array, so it has to stay one
-	// past the last index above. BoringSSL aliases its own last enumerator to the final
-	// index instead, so the two differ by one by design.
-	ssl_grease_last_index
+	ssl_grease_seed_count
 )
+
+// Preserve the array size accepted by the exported GetBoringGREASEValue helper.
+const ssl_grease_last_index = ssl_grease_ticket_extension
 
 // it is responsibility of user not to generate multiple grease extensions with same value
 type UtlsGREASEExtension struct {
@@ -1110,6 +988,10 @@ func (e *UtlsGREASEExtension) writeToUConn(uc *UConn) error {
 
 // will panic if ssl_grease_last_index[index] is out of bounds.
 func GetBoringGREASEValue(greaseSeed [ssl_grease_last_index]uint16, index int) uint16 {
+	return getBoringGREASEValue(greaseSeed[:], index)
+}
+
+func getBoringGREASEValue(greaseSeed []uint16, index int) uint16 {
 	// GREASE value is back from deterministic to random.
 	// https://github.com/google/boringssl/blob/a365138ac60f38b64bfc608b493e0f879845cb88/ssl/handshake_client.c#L530
 	ret := uint16(greaseSeed[index])
@@ -1377,8 +1259,8 @@ func (e *KeyShareExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 
-	b[0] = byte(ExtensionKeyShare >> 8)
-	b[1] = byte(ExtensionKeyShare)
+	b[0] = byte(extensionKeyShare >> 8)
+	b[1] = byte(extensionKeyShare)
 	keySharesLen := e.keySharesLen()
 	b[2] = byte((keySharesLen + 2) >> 8)
 	b[3] = byte(keySharesLen + 2)
@@ -1488,8 +1370,8 @@ func (e *QUICTransportParametersExtension) Read(b []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 
-	b[0] = byte(ExtensionQUICTransportParameters >> 8)
-	b[1] = byte(ExtensionQUICTransportParameters)
+	b[0] = byte(extensionQUICTransportParameters >> 8)
+	b[1] = byte(extensionQUICTransportParameters)
 	// e.Len() is called before so that e.marshalResult is set
 	b[2] = byte((len(e.marshalResult)) >> 8)
 	b[3] = byte(len(e.marshalResult))
@@ -1521,8 +1403,8 @@ func (e *PSKKeyExchangeModesExtension) Read(b []byte) (int, error) {
 		return 0, errors.New("too many PSK Key Exchange modes")
 	}
 
-	b[0] = byte(ExtensionPSKModes >> 8)
-	b[1] = byte(ExtensionPSKModes)
+	b[0] = byte(extensionPSKModes >> 8)
+	b[1] = byte(extensionPSKModes)
 
 	modesLen := len(e.Modes)
 	b[2] = byte((modesLen + 1) >> 8)
@@ -1598,8 +1480,8 @@ func (e *SupportedVersionsExtension) Read(b []byte) (int, error) {
 		return 0, errors.New("too many supported versions")
 	}
 
-	b[0] = byte(ExtensionSupportedVersions >> 8)
-	b[1] = byte(ExtensionSupportedVersions)
+	b[0] = byte(extensionSupportedVersions >> 8)
+	b[1] = byte(extensionSupportedVersions)
 	b[2] = byte((extLen + 1) >> 8)
 	b[3] = byte(extLen + 1)
 	b[4] = byte(extLen)
@@ -1691,8 +1573,8 @@ func (e *CookieExtension) Read(b []byte) (int, error) {
 	}
 
 	// Extension type
-	b[0] = byte(ExtensionCookie >> 8)
-	b[1] = byte(ExtensionCookie)
+	b[0] = byte(extensionCookie >> 8)
+	b[1] = byte(extensionCookie)
 
 	// Copied from BoringSSL https://boringssl.googlesource.com/boringssl.git/%2B/chromium-stable/ssl/extensions.cc#2465
 	// Total extension_data length
@@ -1740,8 +1622,8 @@ func (e *NPNExtension) Read(b []byte) (int, error) {
 	if len(b) < e.Len() {
 		return 0, io.ErrShortBuffer
 	}
-	b[0] = byte(ExtensionNextProtoNeg >> 8)
-	b[1] = byte(ExtensionNextProtoNeg & 0xff)
+	b[0] = byte(extensionNextProtoNeg >> 8)
+	b[1] = byte(extensionNextProtoNeg & 0xff)
 	// The length is always 0
 	return e.Len(), io.EOF
 }
@@ -1753,7 +1635,7 @@ func (e *NPNExtension) Write(_ []byte) (int, error) {
 }
 
 // draft-agl-tls-nextprotoneg-04:
-// The "Extension_data" field of a "next_protocol_negotiation" extension
+// The "extension_data" field of a "next_protocol_negotiation" extension
 // in a "ClientHello" MUST be empty.
 func (e *NPNExtension) UnmarshalJSON(_ []byte) error {
 	return nil
@@ -1786,8 +1668,8 @@ func (e *RenegotiationInfoExtension) Read(b []byte) (int, error) {
 	dataLen := len(e.RenegotiatedConnection)
 	extBodyLen := 1 + dataLen
 
-	b[0] = byte(ExtensionRenegotiationInfo >> 8)
-	b[1] = byte(ExtensionRenegotiationInfo & 0xff)
+	b[0] = byte(extensionRenegotiationInfo >> 8)
+	b[1] = byte(extensionRenegotiationInfo & 0xff)
 	b[2] = byte(extBodyLen >> 8)
 	b[3] = byte(extBodyLen)
 	b[4] = byte(dataLen)
@@ -1854,13 +1736,13 @@ func (e *FakeChannelIDExtension) Read(b []byte) (int, error) {
 	if len(b) < e.Len() {
 		return 0, io.ErrShortBuffer
 	}
-	ExtensionID := fakeExtensionChannelID
+	extensionID := fakeExtensionChannelID
 	if e.OldExtensionID {
-		ExtensionID = fakeOldExtensionChannelID
+		extensionID = fakeOldExtensionChannelID
 	}
 	// https://tools.ietf.org/html/draft-balfanz-tls-channelid-00
-	b[0] = byte(ExtensionID >> 8)
-	b[1] = byte(ExtensionID & 0xff)
+	b[0] = byte(extensionID >> 8)
+	b[1] = byte(extensionID & 0xff)
 	// The length is 0
 	return e.Len(), io.EOF
 }

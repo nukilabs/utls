@@ -69,26 +69,6 @@ type PreSharedKeyCommon struct {
 //     > - Implementations should gather and provide the final pre-shared key (PSK) related data.
 //
 //     > - This data will be incorporated into both the clientHello and HandshakeState, ensuring that the PSK-related information is properly set and ready for the handshake process.
-//
-// HelloRetryRequest Phase (server selects a different curve supported but not selected by the client):
-//
-//   - [UpdateOnHRR() called]:
-//
-//     > - Implementations should update the extension's state accordingly and save the first Client Hello's hash.
-//
-//     > - The binders should be recalculated based on the updated state LATER when PatchBuiltHello() and/or GetPreSharedKeyCommon() is called.
-//
-//   - [PatchBuiltHello() called]:
-//
-//     > - The client hello is already marshaled in the "hello.Raw" format.
-//
-//     > - Implementations are expected to update the binders within the marshaled client hello.
-//
-//   - [GetPreSharedKeyCommon() called]:
-//
-//     > - Implementations should gather and provide the final pre-shared key (PSK) related data.
-//
-//     > - This data will be incorporated into both the clientHello and HandshakeState, ensuring that the PSK-related information is properly set and ready for the handshake process.
 type PreSharedKeyExtension interface {
 	// TLSExtension must be implemented by all PreSharedKeyExtension implementations.
 	TLSExtension
@@ -109,9 +89,10 @@ type PreSharedKeyExtension interface {
 	// Its purpose is to update the binders of PSK (Pre-Shared Key) identities.
 	PatchBuiltHello(hello *PubClientHelloMsg) error
 
-	// UpdateOnHRR is called when the server sends a HelloRetryRequest.
-	// Implementations should update the extension's state accordingly
-	// and recalculate the binders.
+	// UpdateOnHRR is called when a HelloRetryRequest is received and PSK identities
+	// need to be reprocessed. It updates the session, cipher suite, obfuscated ticket
+	// age, and stores the previous ClientHello hash for correct transcript reconstruction
+	// in PatchBuiltHello.
 	UpdateOnHRR(prevClientHelloHash []byte, hs *clientHandshakeStateTLS13, timeNow time.Time) error
 
 	mustEmbedUnimplementedPreSharedKeyExtension() // this works like a type guard
@@ -167,8 +148,8 @@ type UtlsPreSharedKeyExtension struct {
 	// Deprecated: Set OmitEmptyPsk in Config instead.
 	OmitEmptyPsk bool
 
-	// used only for HRR-based recalculation of binders purpose
-	prevClientHelloHash []byte // used for HRR-based recalculation of binders
+	// used only for HRR-based recalculation of binders
+	prevClientHelloHash []byte
 	serverHello         *serverHelloMsg
 }
 
@@ -235,8 +216,8 @@ func readPskIntoBytes(b []byte, identities []PskIdentity, binders [][]byte) (int
 		return 0, io.ErrShortBuffer
 	}
 
-	b[0] = byte(ExtensionPreSharedKey >> 8)
-	b[1] = byte(ExtensionPreSharedKey)
+	b[0] = byte(extensionPreSharedKey >> 8)
+	b[1] = byte(extensionPreSharedKey)
 	b[2] = byte((extLen - 4) >> 8)
 	b[3] = byte(extLen - 4)
 
@@ -306,7 +287,7 @@ func (e *UtlsPreSharedKeyExtension) PatchBuiltHello(hello *PubClientHelloMsg) er
 	private.original = hello.Raw
 	private.pskBinders = e.Binders // set the placeholder to the private Hello
 
-	//--- mirror loadSession() begin ---//
+	//--- mirror loadSession() and processHelloRetryRequest() begin ---//
 	transcript := e.cipherSuite.hash.New()
 
 	if len(e.prevClientHelloHash) > 0 { // HRR will set this field
@@ -365,8 +346,7 @@ func (e *UtlsPreSharedKeyExtension) UpdateOnHRR(prevClientHelloHash []byte, hs *
 		ticketAge := timeNow.Sub(time.Unix(int64(hs.session.createdAt), 0))
 		e.Identities[0].ObfuscatedTicketAge = uint32(ticketAge/time.Millisecond) + hs.session.ageAdd
 
-		// e.Binders = nil
-		e.cachedLength = nil // clear the cached length
+		e.cachedLength = nil // clear the cached length so re-serialization recalculates
 
 		e.prevClientHelloHash = prevClientHelloHash
 		e.serverHello = hs.serverHello
@@ -453,6 +433,10 @@ var validHashLen = mapSlice(cipherSuitesTLS13, func(c *cipherSuiteTLS13) int {
 
 func (*FakePreSharedKeyExtension) PatchBuiltHello(*PubClientHelloMsg) error {
 	return nil // no need to patch the hello since we don't need to update binders
+}
+
+func (*FakePreSharedKeyExtension) UpdateOnHRR([]byte, *clientHandshakeStateTLS13, time.Time) error {
+	return nil // no need to update on HRR since we don't recalculate binders
 }
 
 func (e *FakePreSharedKeyExtension) Write(b []byte) (n int, err error) {
