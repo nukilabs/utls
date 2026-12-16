@@ -179,6 +179,10 @@ func (uconn *UConn) uLoadSession() error {
 		if session == nil || err != nil {
 			return err
 		}
+		// 0-RTT is only offered if the ClientHello carries both the pre_shared_key
+		// and the early_data extension.
+		offer := hello.earlyData && session.version == VersionTLS13 && uconn.sessionController.pskExtension != nil
+		uconn.HandshakeState.Hello.EarlyData = uconn.offerEarlyData(offer)
 		if session.version == VersionTLS12 {
 			// We use the session ticket extension for tls 1.2 session resumption
 			uconn.sessionController.initSessionTicketExt(session, hello.sessionTicket)

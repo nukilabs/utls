@@ -429,6 +429,8 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 							hs.uconn.Extensions[cookieIndex:]...)...)
 				}
 			}
+			// early data is not sent after a HelloRetryRequest (RFC 8446, Section 4.2.10)
+			hs.uconn.offerEarlyData(false)
 			if err := hs.uconn.MarshalClientHelloNoECH(); err != nil {
 				return err
 			}

@@ -52,6 +52,12 @@ type GREASEEncryptedClientHelloExtension struct {
 	CandidatePayloadLens  []uint16 // Pre-encryption. If 0, will pick 128(+16=144)
 	payload               []byte   // payload should be calculated ONCE and stored here, HRR will reuse this
 
+	// NSSPayloadLen sizes the payload like NSS (Firefox) does, instead of using CandidatePayloadLens:
+	// from the length the ClientHelloInner would have if ECH was offered for this ClientHello.
+	// The payload grows when a session is resumed, as the inner ClientHello carries the pre_shared_key extension.
+	NSSPayloadLen bool
+	uconn         *UConn
+
 	initOnce sync.Once
 
 	UnimplementedECHExtension
@@ -188,12 +194,14 @@ func (g *GREASEEncryptedClientHelloExtension) randomizePayload(encodedHelloInner
 // For ECH extensions, writeToUConn simply points the ech field in UConn to the extension.
 func (g *GREASEEncryptedClientHelloExtension) writeToUConn(uconn *UConn) error {
 	uconn.ech = g
+	g.uconn = uconn
 	return uconn.MarshalClientHelloNoECH()
 }
 
 // Len implements TLSExtension.
 func (g *GREASEEncryptedClientHelloExtension) Len() int {
 	g.init()
+	g.resizeNSSPayload()
 	return 2 + 2 + 1 /* ClientHello Type */ + 4 /* CipherSuite */ + 1 /* Config ID */ + 2 + len(g.EncapsulatedKey) + 2 + len(g.payload)
 }
 
@@ -327,4 +335,66 @@ func BoringGREASEECH() *GREASEEncryptedClientHelloExtension {
 		},
 		CandidatePayloadLens: []uint16{128, 160, 192, 224}, // +16: 144, 176, 208, 240
 	}
+}
+
+// nssGREASEECHNameLen is the length NSS pads the server name of the ClientHelloInner to,
+// when it estimates the size of a GREASE ECH extension.
+const nssGREASEECHNameLen = 100
+
+// resizeNSSPayload sets the length of the payload to what NSS's tls13_MaybeGreaseEch arrives at.
+// The ClientHello sent after a HelloRetryRequest keeps the payload of the first one.
+func (g *GREASEEncryptedClientHelloExtension) resizeNSSPayload() {
+	if !g.NSSPayloadLen || g.uconn == nil || g.uconn.clientHelloBuildStatus != NotBuilt {
+		return
+	}
+	n := cipherLen(g.cipherSuite.AeadId, nssEncodedClientHelloInnerLen(g.uconn))
+	if len(g.payload) == n {
+		return
+	}
+	payload := make([]byte, n)
+	if _, err := rand.Read(payload); err != nil {
+		return
+	}
+	g.payload = payload
+}
+
+// nssEncodedClientHelloInnerLen returns the padded length of the EncodedClientHelloInner that NSS
+// would build for the ClientHello of uconn: extensions that the outer ClientHello carries as well
+// are only referenced, the server name and the pre_shared_key extension are written in full.
+func nssEncodedClientHelloInnerLen(uconn *UConn) int {
+	hello := uconn.HandshakeState.Hello
+	n := 2 + 32 + 1 + 2 + 2*len(hello.CipherSuites) + 1 + len(hello.CompressionMethods) + 2
+	n += 5 // the encrypted_client_hello extension of the inner ClientHello
+	var referenced, nameLen int
+	for _, ext := range uconn.Extensions {
+		switch e := ext.(type) {
+		case EncryptedClientHelloExtension, *UtlsPaddingExtension:
+		case *ExtendedMasterSecretExtension, *RenegotiationInfoExtension, *SupportedPointsExtension, *SessionTicketExtension:
+			// not part of a TLS 1.3 ClientHello
+		case *SNIExtension:
+			nameLen = len(hostnameInSNI(e.ServerName))
+			if nameLen > 0 {
+				n += 9 + nameLen
+			}
+		case *SupportedVersionsExtension:
+			n += 7
+			for _, v := range e.Versions {
+				if isGREASEUint16(v) {
+					n += 2
+					break
+				}
+			}
+		case PreSharedKeyExtension:
+			n += e.Len()
+		default:
+			if ext.Len() > 0 {
+				referenced++
+			}
+		}
+	}
+	if referenced > 0 {
+		n += 5 + 2*referenced
+	}
+	n += max(nssGREASEECHNameLen-nameLen, 0)
+	return (n + 31) / 32 * 32
 }

@@ -3054,6 +3054,30 @@ func ShuffleChromeTLSExtensions(exts []TLSExtension) []TLSExtension {
 	return exts
 }
 
+// ShuffleFirefoxTLSExtensions shuffles the extensions in the ClientHelloSpec the way NSS does
+// when Firefox turns on its extension permutation, which it does for QUIC connections.
+// It shuffles every extension except the QUIC transport parameters, encrypted_client_hello and
+// pre_shared_key extensions: NSS adds those after shuffling, so they keep their position.
+func ShuffleFirefoxTLSExtensions(exts []TLSExtension) []TLSExtension {
+	var shuffled []int
+	for i, ext := range exts {
+		switch ext.(type) {
+		case *QUICTransportParametersExtension, EncryptedClientHelloExtension, PreSharedKeyExtension:
+		default:
+			shuffled = append(shuffled, i)
+		}
+	}
+
+	r := rand.New(rand.NewSource(rand.Int63()))
+	if seed, err := crand.Int(crand.Reader, big.NewInt(math.MaxInt64)); err == nil {
+		r = rand.New(rand.NewSource(seed.Int64()))
+	}
+	r.Shuffle(len(shuffled), func(i, j int) {
+		exts[shuffled[i]], exts[shuffled[j]] = exts[shuffled[j]], exts[shuffled[i]]
+	})
+	return exts
+}
+
 func (uconn *UConn) applyPresetByID(id ClientHelloID) (err error) {
 
 	if uconn.clientHelloSpec == nil {

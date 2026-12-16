@@ -22,6 +22,9 @@ type UQUICConn struct {
 
 // UQUICClient returns a new TLS client side connection using QUICTransport as the
 // underlying transport. The config cannot be nil.
+//
+// QUIC connections always use TLS 1.3 or later, regardless of the config's
+// MinVersion.
 func UQUICClient(config *QUICConfig, clientHelloID ClientHelloID) *UQUICConn {
 	return newUQUICConn(UClient(nil, config.TLSConfig, clientHelloID), config)
 }
@@ -72,6 +75,15 @@ func (q *UQUICConn) NextEvent() QUICEvent {
 		qs.waitingForDrain = false
 		<-qs.signalc
 		<-qs.blockedc
+	}
+	if err := q.conn.handshakeErr; err != nil {
+		if qs.errorReturned {
+			return QUICEvent{Kind: QUICNoEvent}
+		}
+		qs.errorReturned = true
+		qs.events = nil
+		qs.nextEvent = 0
+		return QUICEvent{Kind: QUICErrorEvent, Err: q.conn.handshakeErr}
 	}
 	if qs.nextEvent >= len(qs.events) {
 		qs.events = qs.events[:0]
